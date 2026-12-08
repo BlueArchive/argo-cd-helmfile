@@ -14,6 +14,8 @@
 # HELMFILE_REPO_CACHE_TIMEOUT - seconds to cache the repo update process
 # HELMFILE_USE_CONTEXT_NAMESPACE - do not set helmfile namespace to ARGOCD_APP_NAMESPACE (for multi-namespace apps)
 # HELMFILE_DISCOVERY_RESPONSE - truthy value for forced response
+# HELMFILE_EXTRA_REPO_URL - optional extra git repo cloned before generate (CMP cannot see $ref)
+# HELMFILE_EXTRA_REPO_REV - branch/tag for HELMFILE_EXTRA_REPO_URL (default main)
 # HELM_HOME - perform variable expansion
 # HELM_CACHE_HOME - perform variable expansion
 # HELM_CONFIG_HOME - perform variable expansion
@@ -372,6 +374,14 @@ case $phase in
     ;;
 
   "generate")
+    if command -v helmfile-extra-clone.sh >/dev/null 2>&1; then
+      extra_dir="$(helmfile-extra-clone.sh)"
+      if [[ -n "${extra_dir}" ]]; then
+        export HELMFILE_EXTRA_DIR="${extra_dir}"
+        export ARGOCD_ENV_HELMFILE_EXTRA_DIR="${extra_dir}"
+      fi
+    fi
+
     INTERNAL_HELMFILE_TEMPLATE_OPTIONS=
     INTERNAL_HELM_TEMPLATE_OPTIONS=
 

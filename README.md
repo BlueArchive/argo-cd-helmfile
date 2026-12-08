@@ -139,6 +139,9 @@ optional):
     `HELMFILE_HELMFILE` should the same release name be declared in multiple
     files
 - `HELMFILE_CACHE_CLEANUP` - run helmfile cache cleanup on init
+- `HELMFILE_EXTRA_REPO_URL` - optional extra git repo cloned before `generate` into `HELMFILE_EXTRA_DIR` (Argo CD does not expand `$ref` in plugin env)
+- `HELMFILE_EXTRA_REPO_REV` - branch or tag for `HELMFILE_EXTRA_REPO_URL` (default `main`)
+- `HELMFILE_GIT_USERNAME` / `HELMFILE_GIT_PASSWORD` - optional git credentials for the extra clone
 
 Of the above `ENV` variables, the following do variable expansion on the value:
 
