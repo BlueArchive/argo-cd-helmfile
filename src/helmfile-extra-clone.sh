@@ -8,6 +8,19 @@ if [[ -z "${url}" ]]; then
   exit 0
 fi
 
+user="${HELMFILE_GIT_USERNAME:-${GIT_USER:-x-access-token}}"
+token="${HELMFILE_GIT_PASSWORD:-${GIT_TOKEN:-}}"
+
+if [[ -n "${token}" ]]; then
+  case "${url}" in
+    https://*|file://*) ;;
+    *)
+      echo "helmfile-extra-clone: credentials require an https:// URL" >&2
+      exit 1
+      ;;
+  esac
+fi
+
 root="${HELMFILE_EXTRA_ROOT:-/tmp/helmfile-extra}"
 mkdir -p "${root}"
 
@@ -28,9 +41,6 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-
-user="${HELMFILE_GIT_USERNAME:-${GIT_USER:-x-access-token}}"
-token="${HELMFILE_GIT_PASSWORD:-${GIT_TOKEN:-}}"
 
 if [[ -n "${token}" ]]; then
   askpass="$(mktemp)"

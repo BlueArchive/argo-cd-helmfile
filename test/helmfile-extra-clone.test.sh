@@ -115,6 +115,35 @@ dest_cred="$(
 [[ -f "${dest_cred}/config/targets/alpha/bos13/alpha18/head1/headzone.yml" ]] || fail "credentialed file:// clone failed"
 pass "GIT_ASKPASS path still clones a local file:// repo"
 
+# --- clone: credentials + http:// must fail before git clone ---
+if ARGOCD_APP_NAME="hzc.head1.alpha18.bos13" \
+  ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL="http://example.invalid/tm.git" \
+  HELMFILE_GIT_PASSWORD=not-a-real-token \
+  "${CLONE}" >/dev/null 2>"${WORKDIR}/http.err"; then
+  fail "credentialed http:// clone must be rejected"
+fi
+grep -q "credentials require an https:// URL" "${WORKDIR}/http.err" || fail "http:// reject missing expected error"
+pass "credentialed http:// extra repo is rejected"
+
+# --- clone: credentials + https:// pass the scheme guard (clone itself may fail) ---
+if ARGOCD_APP_NAME="hzc.head1.alpha18.bos13" \
+  ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL="https://127.0.0.1:1/tm.git" \
+  HELMFILE_GIT_PASSWORD=not-a-real-token \
+  "${CLONE}" >/dev/null 2>"${WORKDIR}/https.err"; then
+  fail "https:// to a closed port should fail at git clone, not succeed"
+fi
+grep -q "credentials require an https:// URL" "${WORKDIR}/https.err" && fail "https:// URL was rejected by the scheme guard"
+pass "credentialed https:// is allowed by the scheme guard"
+
+# --- clone: http:// without credentials is not blocked by the scheme guard ---
+if ARGOCD_APP_NAME="hzc.head1.alpha18.bos13" \
+  ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL="http://127.0.0.1:1/tm.git" \
+  "${CLONE}" >/dev/null 2>"${WORKDIR}/http-anon.err"; then
+  fail "anonymous http:// to a closed port should fail at git clone"
+fi
+grep -q "credentials require an https:// URL" "${WORKDIR}/http-anon.err" && fail "anonymous http:// was rejected by the credential scheme guard"
+pass "anonymous http:// is not blocked by the credential scheme guard"
+
 # --- clone: HELMFILE_EXTRA_REPO_URL without ARGOCD_ENV_ prefix ---
 dest_plain="$(
   unset ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL
