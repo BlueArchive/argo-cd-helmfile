@@ -1,0 +1,17 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - next
+      - feat/helmfile-extra-repo-clone
+
+jobs:
+  extra-clone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: extra-clone scenarios
+        run: bash test/helmfile-extra-clone.test.sh
