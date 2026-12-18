@@ -8,20 +8,29 @@ if [[ -z "${url}" ]]; then
   exit 0
 fi
 
-dest="/tmp/helmfile-extra/${ARGOCD_APP_NAME:-app}"
-rm -rf "${dest}"
-mkdir -p "${dest}"
+root="${HELMFILE_EXTRA_ROOT:-/tmp/helmfile-extra}"
+mkdir -p "${root}"
 
-user="${HELMFILE_GIT_USERNAME:-${GIT_USER:-x-access-token}}"
-token="${HELMFILE_GIT_PASSWORD:-${GIT_TOKEN:-}}"
+safe="${ARGOCD_APP_NAME:-app}"
+safe="${safe//[^A-Za-z0-9._-]/_}"
+dest="$(mktemp -d "${root}/${safe}.XXXXXX")"
 
+cloned=0
 askpass=""
 cleanup() {
   if [[ -n "${askpass}" && -f "${askpass}" ]]; then
     rm -f "${askpass}"
   fi
+  if [[ "${cloned}" -eq 0 && -n "${dest}" && -d "${dest}" ]]; then
+    case "${dest}" in
+      "${root}"/*) rm -rf -- "${dest}" ;;
+    esac
+  fi
 }
 trap cleanup EXIT
+
+user="${HELMFILE_GIT_USERNAME:-${GIT_USER:-x-access-token}}"
+token="${HELMFILE_GIT_PASSWORD:-${GIT_TOKEN:-}}"
 
 if [[ -n "${token}" ]]; then
   askpass="$(mktemp)"
@@ -41,5 +50,5 @@ EOF
 fi
 
 git clone --quiet --depth 1 --branch "${rev}" --single-branch "${url}" "${dest}" >&2
-
+cloned=1
 printf '%s\n' "${dest}"

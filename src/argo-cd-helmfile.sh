@@ -374,6 +374,17 @@ case $phase in
     ;;
 
   "generate")
+    extra_dir=""
+    extra_cleanup() {
+      if [[ -n "${extra_dir}" && -d "${extra_dir}" ]]; then
+        extra_root="${HELMFILE_EXTRA_ROOT:-/tmp/helmfile-extra}"
+        case "${extra_dir}" in
+          "${extra_root}"/*) rm -rf -- "${extra_dir}" ;;
+        esac
+      fi
+    }
+    trap extra_cleanup EXIT
+
     if command -v helmfile-extra-clone.sh >/dev/null 2>&1; then
       extra_dir="$(helmfile-extra-clone.sh)"
       if [[ -n "${extra_dir}" ]]; then
