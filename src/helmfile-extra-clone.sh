@@ -57,8 +57,13 @@ EOF
   export HELMFILE_GIT_ASK_PASS="${token}"
   export GIT_ASKPASS="${askpass}"
   export GIT_TERMINAL_PROMPT=0
+  export GIT_ALLOW_PROTOCOL=https:file
 fi
 
-git clone --quiet --depth 1 --branch "${rev}" --single-branch "${url}" "${dest}" >&2
+if [[ -n "${token}" ]]; then
+  git -c http.followRedirects=false clone --quiet --depth 1 --branch "${rev}" --single-branch "${url}" "${dest}" >&2
+else
+  git clone --quiet --depth 1 --branch "${rev}" --single-branch "${url}" "${dest}" >&2
+fi
 cloned=1
 printf '%s\n' "${dest}"

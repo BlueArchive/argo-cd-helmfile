@@ -139,7 +139,7 @@ optional):
     `HELMFILE_HELMFILE` should the same release name be declared in multiple
     files
 - `HELMFILE_CACHE_CLEANUP` - run helmfile cache cleanup on init
-- `HELMFILE_EXTRA_REPO_URL` - optional extra git repo cloned before `generate` into a unique directory under `HELMFILE_EXTRA_DIR` (Argo CD does not expand `$ref` in plugin env). Each generate gets its own checkout so concurrent generates for the same Application cannot `rm -rf` each other. The directory is removed when generate exits.
+- `HELMFILE_EXTRA_REPO_URL` - optional extra git repo cloned in `init` and `generate` into a unique directory exported as `HELMFILE_EXTRA_DIR` (Argo CD does not expand `$ref` in plugin env). Init clones so `helmfile repos` can load state that reads the extra repo. Generate clones again (separate CMP process). Each invocation gets its own checkout so concurrent runs cannot `rm -rf` each other. The directory is removed when that phase exits. Credentialed clones allow `https://` and `file://` only, set `GIT_ALLOW_PROTOCOL=https:file`, and pass `http.followRedirects=false` so an HTTPS endpoint cannot bounce the PAT to HTTP.
 - `HELMFILE_EXTRA_REPO_REV` - branch or tag for `HELMFILE_EXTRA_REPO_URL` (default `main`)
 - `HELMFILE_GIT_USERNAME` / `HELMFILE_GIT_PASSWORD` - optional git credentials for the extra clone
 

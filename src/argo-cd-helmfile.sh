@@ -301,10 +301,33 @@ KUBE_VERSION=$(echo "${KUBE_VERSION}" | sed 's/[^0-9\.]*//g')
 # set home variable to ensure apps do NOT overlap settings/repos/etc
 export HOME="${HELM_HOME}"
 
+prepare_extra_repo() {
+  extra_dir=""
+  extra_cleanup() {
+    if [[ -n "${extra_dir}" && -d "${extra_dir}" ]]; then
+      extra_root="${HELMFILE_EXTRA_ROOT:-/tmp/helmfile-extra}"
+      case "${extra_dir}" in
+        "${extra_root}"/*) rm -rf -- "${extra_dir}" ;;
+      esac
+    fi
+  }
+  trap extra_cleanup EXIT
+
+  if command -v helmfile-extra-clone.sh >/dev/null 2>&1; then
+    extra_dir="$(helmfile-extra-clone.sh)"
+    if [[ -n "${extra_dir}" ]]; then
+      export HELMFILE_EXTRA_DIR="${extra_dir}"
+      export ARGOCD_ENV_HELMFILE_EXTRA_DIR="${extra_dir}"
+    fi
+  fi
+}
+
 echoerr "starting ${phase}"
 
 case $phase in
   "init")
+    prepare_extra_repo
+
     truthy_test "${HELMFILE_CACHE_CLEANUP:-false}" && {
       ${helmfile} cache cleanup
     }
@@ -374,24 +397,7 @@ case $phase in
     ;;
 
   "generate")
-    extra_dir=""
-    extra_cleanup() {
-      if [[ -n "${extra_dir}" && -d "${extra_dir}" ]]; then
-        extra_root="${HELMFILE_EXTRA_ROOT:-/tmp/helmfile-extra}"
-        case "${extra_dir}" in
-          "${extra_root}"/*) rm -rf -- "${extra_dir}" ;;
-        esac
-      fi
-    }
-    trap extra_cleanup EXIT
-
-    if command -v helmfile-extra-clone.sh >/dev/null 2>&1; then
-      extra_dir="$(helmfile-extra-clone.sh)"
-      if [[ -n "${extra_dir}" ]]; then
-        export HELMFILE_EXTRA_DIR="${extra_dir}"
-        export ARGOCD_ENV_HELMFILE_EXTRA_DIR="${extra_dir}"
-      fi
-    fi
+    prepare_extra_repo
 
     INTERNAL_HELMFILE_TEMPLATE_OPTIONS=
     INTERNAL_HELM_TEMPLATE_OPTIONS=

@@ -115,6 +115,26 @@ dest_cred="$(
 [[ -f "${dest_cred}/config/targets/alpha/bos13/alpha18/head1/headzone.yml" ]] || fail "credentialed file:// clone failed"
 pass "GIT_ASKPASS path still clones a local file:// repo"
 
+# --- clone: credentialed git clone disables HTTP redirects ---
+GITWRAP="${WORKDIR}/gitwrap"
+mkdir -p "${GITWRAP}"
+REAL_GIT="$(command -v git)"
+cat >"${GITWRAP}/git" <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' "\$*" >"${WORKDIR}/git.args"
+printf '%s\\n' "\${GIT_ALLOW_PROTOCOL-}" >"${WORKDIR}/git.allow"
+exec "${REAL_GIT}" "\$@"
+EOF
+chmod +x "${GITWRAP}/git"
+PATH="${GITWRAP}:${PATH}" \
+  ARGOCD_APP_NAME="hzc.head1.alpha18.bos13" \
+  ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL="${TM_URL}" \
+  HELMFILE_GIT_PASSWORD=not-a-real-token \
+  "${CLONE}" >/dev/null
+grep -q 'http.followRedirects=false' "${WORKDIR}/git.args" || fail "credentialed clone did not disable HTTP redirects"
+[[ "$(cat "${WORKDIR}/git.allow")" == "https:file" ]] || fail "GIT_ALLOW_PROTOCOL was not https:file"
+pass "credentialed clone forbids HTTP redirects and non-https protocols"
+
 # --- clone: credentials + http:// must fail before git clone ---
 if ARGOCD_APP_NAME="hzc.head1.alpha18.bos13" \
   ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL="http://example.invalid/tm.git" \
@@ -272,5 +292,41 @@ PATH="${BIN}:/usr/bin:/bin" \
   ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL="${TM_URL}" \
   "${GENERATE}" generate >/dev/null
 pass "generate without helmfile-extra-clone.sh on PATH is unchanged"
+
+# --- init: extra dir exists for helmfile repos then is removed ---
+cat >"${BIN}/helmfile" <<'EOF'
+#!/usr/bin/env bash
+for arg in "$@"; do
+  if [[ "${arg}" == "--version" ]]; then
+    echo "helmfile version v0.1.0"
+    exit 0
+  fi
+done
+if [[ -z "${HELMFILE_EXTRA_DIR:-}" ]]; then
+  echo "init helmfile repos missing HELMFILE_EXTRA_DIR" >&2
+  exit 41
+fi
+if [[ ! -f "${HELMFILE_EXTRA_DIR}/config/targets/alpha/bos13/alpha18/head1/headzone.yml" ]]; then
+  echo "init missing headzone in ${HELMFILE_EXTRA_DIR}" >&2
+  exit 42
+fi
+printf '%s\n' "${HELMFILE_EXTRA_DIR}" >"${HELMFILE_STUB_DEST_FILE}"
+exit 0
+EOF
+chmod +x "${BIN}/helmfile"
+init_dest="${WORKDIR}/init-dest"
+PATH="${BIN}:${ROOT}/src:${PATH}" \
+  HELMFILE_STUB_DEST_FILE="${init_dest}" \
+  HELM_HOME="${WORKDIR}/home-init" \
+  ARGOCD_APP_NAME="hzc.head1.alpha18.bos13" \
+  ARGOCD_APP_NAMESPACE=hzc \
+  ARGOCD_ENV_HELMFILE_EXTRA_REPO_URL="${TM_URL}" \
+  ARGOCD_ENV_HELMFILE_EXTRA_REPO_REV=main \
+  HELMFILE_EXTRA_ROOT="${HELMFILE_EXTRA_ROOT}" \
+  "${GENERATE}" init >/dev/null
+init_dir="$(cat "${init_dest}")"
+[[ -n "${init_dir}" ]] || fail "init did not export HELMFILE_EXTRA_DIR for helmfile repos"
+[[ ! -d "${init_dir}" ]] || fail "init left checkout ${init_dir}"
+pass "init exposes extra dir to helmfile repos then deletes it"
 
 printf '\nAll extra-clone scenarios passed.\n'
